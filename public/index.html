@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order Email Extractor</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2933; }
+    .card { width: 96%; max-width: 1600px; margin: 1.5rem auto; background: #fff; padding: 2rem; border-radius: 14px; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+    .sub { margin: 0 0 1.5rem; color: #667085; }
+    textarea { width: 100%; min-height: 180px; padding: .75rem; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+    button { padding: .65rem 1.2rem; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: 1rem; cursor: pointer; margin: .75rem .5rem .75rem 0; }
+    button:disabled { background: #98a2b3; cursor: not-allowed; }
+    button.secondary { background: #475467; }
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid #e4e7ec; border-radius: 8px; }
+    table { width: 100%; min-width: 1100px; border-collapse: collapse; font-size: .9rem; }
+    th, td { border-bottom: 1px solid #e4e7ec; padding: .6rem .75rem; text-align: left; vertical-align: top; }
+    th { background: #f9fafb; white-space: nowrap; }
+    td:nth-child(3), td:nth-child(4) { white-space: nowrap; }
+    td:nth-child(6) { min-width: 130px; }
+    td:nth-child(11) { min-width: 300px; }
+    tr:last-child td { border-bottom: 0; }
+    tr.review td { background: #fff4e5; }
+    @media (max-width: 600px) {
+      body { padding: 0; }
+      .card { width: 100%; margin: 0; border-radius: 0; padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Order Email Extractor</h1>
+    <p class="sub">Paste customer order emails (separate them with a line containing <code>---</code>). Get a clean table and a CSV.</p>
+    <textarea id="emails" placeholder="Hi, I'd like to order 2 mugs at $10 each..."></textarea>
+    <div>
+      <button id="run">Extract</button>
+      <button id="csv" class="secondary" disabled>Download CSV</button>
+    </div>
+    <p id="status"></p>
+    <div class="table-wrap"><table id="table" hidden></table></div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const HEADERS = ["email_#", "needs_review", "customer_name", "customer_email", "order_date",
+      "item", "quantity", "unit_price", "total", "currency", "notes"];
+    let rows = [];
+
+    function toRows(results) {
+      const out = [];
+      results.forEach((r, i) => {
+        if (!r.ok) return;
+        const o = r.order;
+        const base = [o.needs_review, o.customer_name, o.customer_email, o.order_date];
+        const tail = [o.total, o.currency, o.notes];
+        const items = o.items.length ? o.items : [{ name: "", quantity: "", unit_price: "" }];
+        items.forEach((it) => out.push([i + 1, ...base, it.name, it.quantity, it.unit_price, ...tail]));
+      });
+      return out;
+    }
+
+    function render() {
+      const table = $("table");
+      table.replaceChildren();
+      const head = table.insertRow();
+      HEADERS.forEach((h) => { const th = document.createElement("th"); th.textContent = h; head.appendChild(th); });
+      rows.forEach((r) => {
+        const tr = table.insertRow();
+        if (r[1] === true) tr.className = "review";
+        r.forEach((v) => { tr.insertCell().textContent = v ?? ""; });
+      });
+      table.hidden = rows.length === 0;
+    }
+
+    // Evita que Excel ejecute fórmulas si un campo empieza con = + - @
+    function csvCell(v) {
+      let s = String(v ?? "");
+      if (/^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    $("run").onclick = async () => {
+      const emails = $("emails").value.split(/^\s*---\s*$/m).map((s) => s.trim()).filter(Boolean);
+      if (emails.length === 0) return;
+      $("run").disabled = true;
+      $("csv").disabled = true;
+      $("status").textContent = "Extracting…";
+      try {
+        const r = await fetch("/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emails }),
+        });
+        const d = await r.json();
+        if (!r.ok) { $("status").textContent = d.error; return; }
+        const failed = d.results.filter((x) => !x.ok).length;
+        rows = toRows(d.results);
+        render();
+        $("status").textContent = `Done: ${d.results.length - failed} extracted` + (failed ? `, ${failed} failed.` : ".");
+        $("csv").disabled = rows.length === 0;
+      } catch {
+        $("status").textContent = "Network error.";
+      } finally {
+        $("run").disabled = false;
+      }
+    };
+
+    $("csv").onclick = () => {
+      const lines = [HEADERS, ...rows].map((r) => r.map(csvCell).join(","));
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "orders.csv";
+      a.click();
+    };
+  </script>
+</body>
+</html>
