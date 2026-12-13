@@ -2,7 +2,7 @@
 
 Paste customer order emails and get clean, structured data: a table you can review and a CSV you can open in any spreadsheet. Orders that are ambiguous, incomplete or inconsistent are flagged for human review. Built with TypeScript and the Claude API.
 
-**Live demo:** [add link after deploying]  
+**Live demo:** [https://order-email-extractor.onrender.com/]  
 *(The free server may take a minute to wake up.)*
 
 ![Screenshot](docs/screenshot.png)
@@ -79,7 +79,7 @@ TypeScript, Node.js, Express, Claude API (`@anthropic-ai/sdk`), Zod.
 ## Getting started
 
 ```bash
-git clone [repo url]
+git clone  https://github.com/faclop/order-email-extractor
 cd order-email-extractor
 npm install
 ```
