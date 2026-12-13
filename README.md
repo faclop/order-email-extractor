@@ -2,7 +2,7 @@
 
 Paste customer order emails and get clean, structured data: a table you can review and a CSV you can open in any spreadsheet. Orders that are ambiguous, incomplete or inconsistent are flagged for human review. Built with TypeScript and the Claude API.
 
-**Live demo:** [https://order-email-extractor.onrender.com/]  
+**Live demo:** [https://order-email-extractor-1.onrender.com/]  
 *(The free server may take a minute to wake up.)*
 
 ![Screenshot](docs/screenshot.png)
